@@ -9,6 +9,17 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+# Auto gc / maintenance must run in the foreground: a detached background git is orphaned
+# to PID 1 when it exits, and `kvault serve` as PID 1 never reaps it (zombie leak).
+_GIT_CONFIG = (
+    "-c",
+    "core.quotePath=false",
+    "-c",
+    "gc.autoDetach=false",
+    "-c",
+    "maintenance.autoDetach=false",
+)
+
 
 class GitError(RuntimeError):
     pass
@@ -47,7 +58,7 @@ class GitRepo:
             )
 
     def run(self, *args: str, cwd: Path | None = None) -> str:
-        cmd = ["git", "-c", "core.quotePath=false", *args]
+        cmd = ["git", *_GIT_CONFIG, *args]
         proc = subprocess.run(  # noqa: S603 - fixed binary, no shell
             cmd,
             cwd=cwd or self.path,
